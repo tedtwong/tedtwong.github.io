@@ -111,6 +111,8 @@ function renderDistributionComparison(data) {
     };
     const referenceHorizon=horizonValue(row.reference_horizon_volatility,row.reference_iv);
     const riskNeutralHorizon=horizonValue(row.risk_neutral_horizon_volatility,row.risk_neutral_iv);
+    const vixFamilyHorizon=horizonValue(row.vix_family_risk_neutral_horizon_volatility,row.vix_clock_scale_iv);
+    const sigmaPoints=value=>finiteNonnegative(value)===null||snapshotSpx===null?'unavailable':`${(snapshotSpx*Number(value)).toFixed(1)} SPX pts`;
     const horizonDays=finiteNonnegative(row.horizon_calendar_days) ?? (timeYears===null?null:timeYears*365.25);
     const horizonDuration=horizonDays===null?'exact horizon unavailable':horizonDays<1?`${(horizonDays*24).toFixed(2)} hours`:`${horizonDays.toFixed(3)} calendar days`;
     const referenceLabel=row.reference_label||"Physical forecast";
@@ -125,7 +127,7 @@ function renderDistributionComparison(data) {
     const dailyRho=finiteNonnegative(row.physical_discount_rho_daily);
     const scaleText=vixClockScale===null?'VIX-family nonlinear-clock scale unavailable':`VIX-family nonlinear-clock scale: ${ivLabel(vixClockScale)}`;
     const discountText=physicalDiscount===null?'Physical discount unavailable':meanRevertingDiscount?`Mean-reverting discount d: ${physicalDiscount.toFixed(3)}${longRunCenter===null?'':` · long-run center: ${longRunCenter.toFixed(3)}`}${dailyRho===null?'':` · residual ρ: ${dailyRho.toFixed(3)}`}`:centeredDiscount?`Active time-profile discount d: ${physicalDiscount.toFixed(3)}${discountCenter===null?'':` · DTE center: ${discountCenter.toFixed(3)}`}${bayesianShadowDiscount===null?'':` · Bayesian shadow d: ${bayesianShadowDiscount.toFixed(3)}`}`:fixedDiscount?`Fixed physical discount d: ${physicalDiscount.toFixed(3)}${bayesianShadowDiscount===null?'':` · Bayesian shadow d: ${bayesianShadowDiscount.toFixed(3)}`}`:`Bayesian physical discount d: ${physicalDiscount.toFixed(3)}`;
-    const horizonLegend=`<text x="${left+12}" y="${top+18}" fill="#168a91">${referenceLabel} volatility: ${ivLabel(row.reference_iv)} · horizon σ: ${ivLabel(referenceHorizon)}</text><text x="${left+12}" y="${top+40}" fill="#8b5cf6">Option-implied risk-neutral volatility: ${ivLabel(row.risk_neutral_iv)} · horizon σ: ${ivLabel(riskNeutralHorizon)}</text><text x="${left+12}" y="${top+60}" fill="#555" font-size="12">${scaleText} · ${discountText}</text><text x="${left+12}" y="${top+78}" fill="#555" font-size="12">Exact expiration horizon · ${horizonDuration}</text>`;
+    const horizonLegend=`<text x="${left+12}" y="${top+18}" fill="#168a91">${referenceLabel} horizon σ: ${ivLabel(referenceHorizon)} (${sigmaPoints(referenceHorizon)}) · ${referenceLabel} volatility: ${ivLabel(row.reference_iv)} (annualized equivalent)</text><text x="${left+12}" y="${top+40}" fill="#8b5cf6">SPXW-surface Q horizon σ: ${ivLabel(riskNeutralHorizon)} (${sigmaPoints(riskNeutralHorizon)}) · Option-implied risk-neutral volatility: ${ivLabel(row.risk_neutral_iv)} (annualized equivalent)</text><text x="${left+12}" y="${top+60}" fill="#555" font-size="12">VIX-family Q horizon σ: ${ivLabel(vixFamilyHorizon)} (${sigmaPoints(vixFamilyHorizon)}) · ${scaleText}</text><text x="${left+12}" y="${top+78}" fill="#555" font-size="12">${discountText} · Exact expiration horizon · ${horizonDuration}</text>`;
     const optionalPath=(points,color,dash,width=3.5,opacity=0.95)=>points.length>1?`<path d="${line(points)}" fill="none" stroke="${color}" stroke-width="${width}" stroke-opacity="${opacity}" stroke-dasharray="${dash}"/>`:'';
     const densityPaths=clipId=>`<g clip-path="url(#${clipId})"><path d="${line(reference)}" fill="none" stroke="#168a91" stroke-width="3" stroke-opacity="0.75"/><path d="${line(riskNeutral)}" fill="none" stroke="#8b5cf6" stroke-width="3" stroke-opacity="0.55"/>${optionalPath(cdfRecalibrated,"#F76915","8 4")}${optionalPath(empiricalResidual,"#2FA236","3 3")}${optionalPath(realizedResidual,"#667085","1 5",2)}</g>`;
     const shell=(clipId,legend,extraMarks,aria)=>`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${aria}"><defs><clipPath id="${clipId}"><rect x="${left}" y="${top}" width="${width-left-right}" height="${height-top-bottom}"/></clipPath></defs>${axes}${legend}${densityPaths(clipId)}${extraMarks}<text x="${width/2}" y="${height-10}" text-anchor="middle">SPX level · centered on session open ${preciseLevel(openingSpx)}</text><text transform="translate(17 ${height/2}) rotate(-90)" text-anchor="middle">Density per 1% SPX move</text></svg>`;
@@ -1587,15 +1589,20 @@ function renderEstimatedMarketVariables(model) {
         ? dates.filter(date => date >= completedStart)
         : dates.slice(-displayedVix1dHistoryDays)
     );
-    const rows = allRows.filter(row => selectedDates.has(row.observed_at_et.slice(0, 10)));
+    const rows = allRows.filter(row => selectedDates.has(row.observed_at_et.slice(0, 10))).map(row => ({
+      ...row,
+      display_spxw_q_sigma: Number.isFinite(Number(row.spxw_surface_risk_neutral_horizon_sigma_percent)) ? Number(row.spxw_surface_risk_neutral_horizon_sigma_percent) : row.risk_neutral_volatility_percent,
+      display_physical_sigma: Number.isFinite(Number(row.physical_horizon_sigma_percent)) ? Number(row.physical_horizon_sigma_percent) : row.physical_forecast_volatility_percent,
+      display_realized_sigma: Number.isFinite(Number(row.realized_horizon_sigma_percent)) ? Number(row.realized_horizon_sigma_percent) : row.realized_horizon_volatility_percent,
+    }));
     const selector = `#vix-${targetDte}dte-settlement-chart`;
     lineChart(selector, [
-      {rows, x: "observed_at_et", y: "risk_neutral_volatility_percent", label: "Risk-neutral horizon volatility", color: "#333ED4"},
-      {rows, x: "observed_at_et", y: "physical_forecast_volatility_percent", label: "Active physical forecast", color: "#2FA236"},
-      {rows, x: "observed_at_et", y: "realized_horizon_volatility_percent", label: "Realized through settlement", color: "#F76915"},
+      {rows, x: "observed_at_et", y: "display_spxw_q_sigma", label: "SPXW-surface Q horizon σ", color: "#333ED4"},
+      {rows, x: "observed_at_et", y: "display_physical_sigma", label: "Active physical horizon σ", color: "#2FA236"},
+      {rows, x: "observed_at_et", y: "display_realized_sigma", label: "Realized horizon σ", color: "#F76915"},
       {rows, x: "observed_at_et", y: "provisional_physical_variance_consumed_percent", label: "Physical variance consumed", color: "#98A2B3", dash: "7 5", axis: "right"},
     ], {
-      label: `${targetDte}DTE exact-settlement volatility validation`,
+      label: `${targetDte}DTE exact-settlement horizon-sigma validation`,
       height: 320,
       compressTimeGaps: true,
       sessionDateAxis: true,
@@ -1611,7 +1618,7 @@ function renderEstimatedMarketVariables(model) {
     if (note) {
       const matured = (horizon.history || []).filter(row => row.outcome_status === "VALID").length;
       const provisional = (horizon.history || []).filter(row => row.provisional_status === "VALID" && row.outcome_status !== "VALID").length;
-      note.textContent = `Exact observation-to-${targetDte}DTE SPXW settlement horizon. ${matured} matured forecast observation(s) have final five-minute realized-volatility outcomes; ${provisional} current-session pending observation(s) show physical variance consumed on the dashed gray right-axis line. A value of 100% means realized variance so far equals the complete active physical variance budget. Consumption values do not enter completed accuracy statistics.`;
+      note.textContent = `Exact observation-to-${targetDte}DTE SPXW settlement horizon. The primary left-axis unit is cumulative horizon σ; annualized-equivalent values are secondary. ${matured} matured forecast observation(s) have final five-minute realized outcomes; ${provisional} current-session pending observation(s) show physical variance consumed on the dashed gray right-axis line. A value of 100% means realized variance so far equals the complete active physical variance budget. Consumption values do not enter completed accuracy statistics.`;
     }
   });
   const periodKey = String(selectedVix1dHistoryDays);
@@ -1627,6 +1634,7 @@ function renderEstimatedMarketVariables(model) {
       forecast,
       completed_sessions: horizonPeriod.completed_sessions || 0,
       period: periodLabel(horizonPeriod),
+      scale: horizonPeriod.metric_scale || "LEGACY_ANNUALIZED_VOLATILITY_PERCENT",
       ...(horizonPeriod[key] || {}),
     }));
   });
@@ -1635,9 +1643,10 @@ function renderEstimatedMarketVariables(model) {
     ["Forecast", "forecast"],
     ["Completed sessions", "completed_sessions"],
     ["Period", "period"],
-    ["MAE", "mae", null, v => Number.isFinite(Number(v)) ? `${Number(v).toFixed(2)} vol pts` : "—"],
-    ["RMSE", "rmse", null, v => Number.isFinite(Number(v)) ? `${Number(v).toFixed(2)} vol pts` : "—"],
-    ["Bias", "bias", null, v => Number.isFinite(Number(v)) ? `${Number(v).toFixed(2)} vol pts` : "—"],
+    ["Scale", "scale"],
+    ["MAE", "mae", null, v => Number.isFinite(Number(v)) ? `${Number(v).toFixed(3)} pts` : "—"],
+    ["RMSE", "rmse", null, v => Number.isFinite(Number(v)) ? `${Number(v).toFixed(3)} pts` : "—"],
+    ["Bias", "bias", null, v => Number.isFinite(Number(v)) ? `${Number(v).toFixed(3)} pts` : "—"],
     ["Forecast correlation", "forecast_correlation", null, v => Number.isFinite(Number(v)) ? Number(v).toFixed(3) : "—"],
     ["Observations", "observations"],
   ], validationRows);
