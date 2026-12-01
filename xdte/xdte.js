@@ -921,9 +921,13 @@ function lineChart(target, series, options = {}) {
   const markers = (options.markers || []).map(marker => {
     const t = new Date(marker.time_et).getTime(), v = Number(marker.net_pnl);
     if (!Number.isFinite(t) || !Number.isFinite(v)) return "";
-    const cx = x(t), cy = y(v), color = marker.event === "Exit" ? "#c62828" : "#2e7d32";
+    const cx = x(t), cy = y(v), color = marker.event === "Exit" ? "#c62828" : marker.event === "Wing exit" ? "#f76915" : "#2e7d32";
     if (marker.event === "Exit") {
-      return `<rect x="${(cx-5).toFixed(1)}" y="${(cy-5).toFixed(1)}" width="10" height="10" rx="1" fill="${color}" stroke="white" stroke-width="1.5"><title>${marker.position} Exit · ${money.format(v)}</title></rect>`;
+      return `<rect x="${(cx-5).toFixed(1)}" y="${(cy-5).toFixed(1)}" width="10" height="10" rx="1" fill="${color}" stroke="white" stroke-width="1.5"><title>${marker.position} Position complete · ${money.format(v)}</title></rect>`;
+    }
+    if (marker.event === "Wing exit") {
+      const detail = marker.event_detail || "MEIC wing exit";
+      return `<path d="M${cx.toFixed(1)},${(cy-7).toFixed(1)} L${(cx+7).toFixed(1)},${cy.toFixed(1)} L${cx.toFixed(1)},${(cy+7).toFixed(1)} L${(cx-7).toFixed(1)},${cy.toFixed(1)} Z" fill="${color}" stroke="white" stroke-width="1.5"><title>${marker.position} ${detail} · ${money.format(v)}</title></path>`;
     }
     return `<path d="M${cx.toFixed(1)},${(cy-6).toFixed(1)} L${(cx-6).toFixed(1)},${(cy+5).toFixed(1)} L${(cx+6).toFixed(1)},${(cy+5).toFixed(1)} Z" fill="${color}" stroke="white" stroke-width="1.5"><title>${marker.position} Entry · ${money.format(v)}</title></path>`;
   }).join("");
@@ -1085,8 +1089,8 @@ function positionOutcomeChart(target, rows) {
       : "";
     const observed = observedMin !== null && observedMax !== null
       ? `<line x1="${x(observedMin)}" x2="${x(observedMax)}" y1="${cy}" y2="${cy}" class="outcome-observed"><title>${row.position} observed P&amp;L: ${money.format(observedMin)} to ${money.format(observedMax)}</title></line>
-         <circle cx="${x(observedMin)}" cy="${cy}" r="3" class="outcome-observed-point"><title>${title(row, "Minimum unrealized", observedMin)}</title></circle>
-         <circle cx="${x(observedMax)}" cy="${cy}" r="3" class="outcome-observed-point"><title>${title(row, "Maximum unrealized", observedMax)}</title></circle>`
+         <circle cx="${x(observedMin)}" cy="${cy}" r="3" class="outcome-observed-point"><title>${title(row, "Worst unrealized", observedMin)}</title></circle>
+         <circle cx="${x(observedMax)}" cy="${cy}" r="3" class="outcome-observed-point"><title>${title(row, "Best unrealized", observedMax)}</title></circle>`
       : "";
     const base = finite(row.base_expected_net_pnl) ? Number(row.base_expected_net_pnl) : null;
     const unrealized = finite(row.unrealized_net_pnl) ? Number(row.unrealized_net_pnl) : null;
@@ -1104,7 +1108,7 @@ function positionOutcomeChart(target, rows) {
     ${rowMarks}
   </svg><div class="chart-legend outcome-legend">
     <span class="legend-key" style="--key:#d0d5dd">Allocation to maximum profit</span>
-    <span class="legend-key" style="--key:#333ed4">Observed min/max</span>
+    <span class="legend-key" style="--key:#333ed4">Observed worst/best</span>
     <span class="legend-symbol legend-symbol--base">Base expected</span>
     <span class="legend-symbol legend-symbol--unrealized">Unrealized</span>
     <span class="legend-symbol legend-symbol--realized">Realized</span>
@@ -1527,7 +1531,9 @@ function renderEstimatedMarketVariables(model) {
   table("#physical-model-comparison-table", [
     ["Model", "model"], ["Authority", "authority"],
     ["Tail status", "max_loss_calibration_status"],
-    ["Tail observations", "max_loss_observation_count"],
+    ["Candidate-tail observations", "max_loss_observation_count"],
+    ["Unmatched forecast horizons", "max_loss_unmatched_forecast_count"],
+    ["Excluded matched candidates", "max_loss_excluded_candidate_count"],
     ["Max-loss events", "max_loss_event_count"],
     ["Pred. max-loss", "forecast_max_loss_probability", null, value => Number.isFinite(Number(value)) ? `${(100 * Number(value)).toFixed(2)}%` : "—"],
     ["Observed max-loss", "observed_max_loss_rate", null, value => Number.isFinite(Number(value)) ? `${(100 * Number(value)).toFixed(2)}%` : "—"],
@@ -1867,7 +1873,7 @@ async function load({ historicalDate = null } = {}) {
     color: positionColor(item.position, index), width: 2.4, dashCarriedForward: true,
   }));
   const positionMarkers = currentPositionPnl.flatMap(item => item.points
-    .filter(point => point.event === "Entry" || point.event === "Exit")
+    .filter(point => ["Entry", "Wing exit", "Exit"].includes(point.event))
     .map(point => ({ ...point, position: item.position })));
   const easternOffset = [...(daily.spx_history || []), ...(daily.portfolio_pnl || [])]
     .map(row => String(row.time_et || "").match(/([+-]\d{2}:\d{2})$/)?.[1])
@@ -1936,7 +1942,7 @@ async function load({ historicalDate = null } = {}) {
     ["Call res.", "short_call_reserve", null, v => value(v, money), "Short-call reserve"],
     ["Put res.", "short_put_reserve", null, v => value(v, money), "Short-put reserve"], ["Max profit", "maximum_profit", pnlClass, v => value(v, money), "Maximum profit"], ["Base EV", "base_expected_net_pnl", pnlClass, v => value(v, money), "Base expected net P&L"],
     ["uPnL", "unrealized_net_pnl", pnlClass, v => value(v, money), "Unrealized P&L"], ["Realized", "realized_net_pnl", pnlClass, v => value(v, money)],
-    ["Max uPnL", "maximum_unrealized_pnl", pnlClass, v => value(v, money), "Maximum unrealized P&L"], ["Min uPnL", "minimum_unrealized_pnl", pnlClass, v => value(v, money), "Minimum unrealized P&L"],
+    ["Best uPnL", "maximum_unrealized_pnl", pnlClass, v => value(v, money), "Best observed unrealized P&L"], ["Worst uPnL", "minimum_unrealized_pnl", pnlClass, v => value(v, money), "Worst observed unrealized P&L"],
     ["Exit", "exit_time_et", null, shortTime, "Exit time (ET)"],
     ["Reason", "exit_reason", null, compactExitReason, "Exit reason"],
   ];
