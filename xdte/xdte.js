@@ -196,13 +196,16 @@ function settlementScenarioChart(target, scenario, fixedScale = {}) {
   const retainedClose = scenario.display_mode === "RETAINED_SESSION_CLOSE" && !scenario.forward_session;
   const expiryLabel = retainedClose ? "Expiration-settled positions" : (scenario.forward_session ? `Expiring on ${scenario.session_date}` : "Expiring today only");
   const allLabel = retainedClose ? "Session-ending book · settlement payoff" : (scenario.forward_session ? "Outstanding at target · hypothetical settlement" : "All open · hypothetical settlement");
+  const meicLabel = retainedClose ? "MEIC target-date component" : (scenario.forward_session ? `MEIC expiring on ${scenario.session_date}` : "MEIC expiring today");
   const width=1000,height=390,p={l:95,r:30,t:30,b:65};
   const finiteValue=value=>value!==null && value!==undefined && value!=="" && Number.isFinite(Number(value));
   const openingSpx=finiteValue(fixedScale.openingSpx)?Number(fixedScale.openingSpx):(finiteValue(scenario.grid_center_spx)?Number(scenario.grid_center_spx):Number(scenario.spot));
   const suppliedDomain=Array.isArray(fixedScale.xDomain)&&fixedScale.xDomain.length===2&&fixedScale.xDomain.every(finiteValue)&&Number(fixedScale.xDomain[1])>Number(fixedScale.xDomain[0]);
   const low=suppliedDomain?Number(fixedScale.xDomain[0]):rows[0].spx_level,high=suppliedDomain?Number(fixedScale.xDomain[1]):rows[rows.length-1].spx_level;
   const hasRealizedPoint = retainedClose && finiteValue(scenario.realized_expiry_net_pnl) && finiteValue(scenario.realized_settlement_spx);
-  const calculatedExtent=Math.max(1,...rows.flatMap(r=>[Math.abs(r.all_open_net_pnl),Math.abs(r.expiring_today_net_pnl)]),...(hasRealizedPoint?[Math.abs(Number(scenario.realized_expiry_net_pnl))]:[]))*1.08;
+  const hasMeicCurve = Number(scenario.meic_expiring_today_count || 0) > 0 && rows.every(row=>finiteValue(row.meic_expiring_today_net_pnl));
+  const hasMeicRealizedPoint = retainedClose && finiteValue(scenario.meic_realized_expiry_net_pnl) && finiteValue(scenario.meic_realized_settlement_spx);
+  const calculatedExtent=Math.max(1,...rows.flatMap(r=>[Math.abs(r.all_open_net_pnl),Math.abs(r.expiring_today_net_pnl),...(hasMeicCurve?[Math.abs(Number(r.meic_expiring_today_net_pnl))]:[])]),...(hasRealizedPoint?[Math.abs(Number(scenario.realized_expiry_net_pnl))]:[]),...(hasMeicRealizedPoint?[Math.abs(Number(scenario.meic_realized_expiry_net_pnl))]:[]))*1.08;
   const extent=finiteValue(fixedScale.yExtent)&&Number(fixedScale.yExtent)>0?Number(fixedScale.yExtent):calculatedExtent;
   const ymin=-extent,ymax=extent;
   const x=v=>p.l+(v-low)/(high-low||1)*(width-p.l-p.r),y=v=>p.t+(ymax-v)/(ymax-ymin)*(height-p.t-p.b);
@@ -212,6 +215,7 @@ function settlementScenarioChart(target, scenario, fixedScale = {}) {
   xTicks.forEach(value=>{marks+=`<line x1="${x(value)}" x2="${x(value)}" y1="${p.t}" y2="${height-p.b}" stroke="${Math.abs(value-openingSpx)<.01?'#aeb4bc':'#f0f2f5'}"/><text x="${x(value)}" y="${height-p.b+24}" text-anchor="middle" font-size="12">${number.format(value)}</text>`;});
   marks+=`<line x1="${p.l}" x2="${width-p.r}" y1="${y(0)}" y2="${y(0)}" stroke="#475467" stroke-width="1.5"/>`;
   const specs=[["all_open_net_pnl",allLabel, "#333ED4", ""],["expiring_today_net_pnl",expiryLabel, "#F76915", "7 4"]];
+  if(hasMeicCurve)specs.push(["meic_expiring_today_net_pnl",meicLabel,"#7F56D9","3 3"]);
   for(const [field,label,color,dash] of specs){
     const line=rows.map((r,i)=>`${i?'L':'M'}${x(r.spx_level)},${y(r[field])}`).join(' ');
     marks+=`<g clip-path="url(#settlement-payoff-clip)"><path d="${line} L${x(high)},${y(0)} L${x(low)},${y(0)} Z" fill="${color}" fill-opacity=".10"/><path d="${line}" fill="none" stroke="${color}" stroke-width="3" stroke-opacity=".65" stroke-dasharray="${dash}"/></g>`;
@@ -221,8 +225,10 @@ function settlementScenarioChart(target, scenario, fixedScale = {}) {
   if(Number.isFinite(openingSpx))marks+=`<line x1="${x(openingSpx)}" x2="${x(openingSpx)}" y1="${p.t}" y2="${height-p.b}" stroke="#111827" stroke-width="2.5"/><text x="${x(openingSpx)}" y="${height-p.b+43}" text-anchor="middle" font-size="12">Open ${number.format(openingSpx)}</text>`;
   if(typeof referenceSpx === "number")marks+=`<line x1="${x(referenceSpx)}" x2="${x(referenceSpx)}" y1="${p.t}" y2="${height-p.b}" stroke="#667085" stroke-dasharray="4 4"/><text x="${x(referenceSpx)}" y="${p.t-10}" text-anchor="middle" font-size="12">${retainedClose?"Settlement":"Current"} SPX ${number.format(referenceSpx)}</text>`;
   if(hasRealizedPoint)marks+=`<circle cx="${x(Number(scenario.realized_settlement_spx))}" cy="${y(Number(scenario.realized_expiry_net_pnl))}" r="7" fill="#2FA236" stroke="white" stroke-width="2"><title>Aggregate realized net P&amp;L at settlement: ${money.format(Number(scenario.realized_expiry_net_pnl))}</title></circle>`;
-  node.innerHTML=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Net settlement payoff versus hypothetical SPX: outstanding positions and positions expiring on the selected session"><defs><clipPath id="settlement-payoff-clip"><rect x="${p.l}" y="${p.t}" width="${width-p.l-p.r}" height="${height-p.t-p.b}"/></clipPath></defs><text x="${(p.l+width-p.r)/2}" y="${height-8}" text-anchor="middle" font-size="13">Hypothetical SPX settlement level · fixed around session open</text>${marks}</svg><div class="chart-legend"><span class="legend-key" style="--key:#333ED4">${allLabel} (${scenario.all_open_count})</span><span class="legend-key" style="--key:#F76915">${expiryLabel} (${scenario.expiring_today_count})</span></div>`;
+  if(hasMeicRealizedPoint)marks+=`<rect x="${x(Number(scenario.meic_realized_settlement_spx))-6}" y="${y(Number(scenario.meic_realized_expiry_net_pnl))-6}" width="12" height="12" transform="rotate(45 ${x(Number(scenario.meic_realized_settlement_spx))} ${y(Number(scenario.meic_realized_expiry_net_pnl))})" fill="#7F56D9" stroke="white" stroke-width="2"><title>MEIC realized net P&amp;L at settlement: ${money.format(Number(scenario.meic_realized_expiry_net_pnl))}</title></rect>`;
+  node.innerHTML=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Net settlement payoff versus hypothetical SPX: outstanding positions and positions expiring on the selected session"><defs><clipPath id="settlement-payoff-clip"><rect x="${p.l}" y="${p.t}" width="${width-p.l-p.r}" height="${height-p.t-p.b}"/></clipPath></defs><text x="${(p.l+width-p.r)/2}" y="${height-8}" text-anchor="middle" font-size="13">Hypothetical SPX settlement level · fixed around session open</text>${marks}</svg><div class="chart-legend"><span class="legend-key" style="--key:#333ED4">${allLabel} (${scenario.all_open_count})</span><span class="legend-key" style="--key:#F76915">${expiryLabel} (${scenario.expiring_today_count})</span>${hasMeicCurve?`<span class="legend-key" style="--key:#7F56D9">${meicLabel} (${scenario.meic_expiring_today_count})</span>`:""}</div>`;
   if(hasRealizedPoint)node.insertAdjacentHTML("beforeend",`<div class="chart-legend"><span class="legend-key" style="--key:#2FA236">Actual expiration-settled net P&amp;L ${money.format(Number(scenario.realized_expiry_net_pnl))}</span></div>`);
+  if(hasMeicRealizedPoint)node.insertAdjacentHTML("beforeend",`<div class="chart-legend"><span class="legend-key" style="--key:#7F56D9">MEIC realized net P&amp;L ${money.format(Number(scenario.meic_realized_expiry_net_pnl))} · component of aggregate</span></div>`);
   const note=document.createElement("p");note.className="chart-note";note.textContent=`${scenario.note} Session ${scenario.session_date}. ${Number.isFinite(openingSpx)?`Horizontal scale ${number.format(low)}–${number.format(high)}, centered on session-open SPX ${number.format(openingSpx)}. `:""}${scenario.as_of_et ? `SPX as of ${scenario.as_of_et}. ` : ""}${scenario.excluded_count ? `Warning: ${scenario.excluded_count} open position(s) excluded; incomplete result. ` : ""}${scenario.expiring_today_count===0 ? `No open positions expire on ${scenario.session_date}; orange curve is zero.` : ""}`;node.appendChild(note);
 }
 
@@ -265,8 +271,9 @@ function renderSettlementScenarioHorizons(horizons, afterMidnightHorizons = [], 
       const horizons=scan.horizons||[];
       const scenario=horizons.find((item,index)=>offsetFor(item,index)===offset);
       if(!scenario)continue;
-      for(const row of scenario.rows||[])for(const field of ["all_open_net_pnl","expiring_today_net_pnl"])if(finiteValue(row[field]))values.push(Math.abs(Number(row[field])));
+      for(const row of scenario.rows||[])for(const field of ["all_open_net_pnl","expiring_today_net_pnl","meic_expiring_today_net_pnl"])if(finiteValue(row[field]))values.push(Math.abs(Number(row[field])));
       if(finiteValue(scenario.realized_expiry_net_pnl))values.push(Math.abs(Number(scenario.realized_expiry_net_pnl)));
+      if(finiteValue(scenario.meic_realized_expiry_net_pnl))values.push(Math.abs(Number(scenario.meic_realized_expiry_net_pnl)));
     }
     return Math.max(...values)*1.08;
   };
