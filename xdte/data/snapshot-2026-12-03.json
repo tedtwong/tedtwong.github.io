@@ -24863,16 +24863,16 @@
       "accounting_basis_adjustment": 0,
       "baseline_status": "PRIOR_SESSION_SYNCHRONIZED_CLOSE",
       "current_ledger_pnl_level": -15726.1,
-      "current_synchronized_pnl_level": -15733.6,
+      "current_synchronized_pnl_level": -15718.6,
       "daily_ledger_pnl": 91.09,
-      "daily_synchronized_pnl": 83.06,
+      "daily_synchronized_pnl": 98.06,
       "ledger_baseline_status": "ACTUAL_PRIOR_SESSION_LEDGER_CLOSE",
       "mark_cost_basis": "ACTUAL_FILL_AND_LIFECYCLE_FEES_V2",
       "prior_ledger_as_of_et": "2026-12-02T16:59:57.249685-05:00",
       "prior_ledger_equity": 234182.81,
       "prior_session_as_of_et": "2026-12-02T16:59:57.084223-05:00",
       "prior_session_pnl_level": -15816.66,
-      "synchronized_as_of_et": "2026-12-03T16:27:36.340417-05:00",
+      "synchronized_as_of_et": "2026-12-03T16:28:53.063356-05:00",
       "unrealized_pnl": -327.65
     },
     "portfolio_pnl": [
@@ -25209,8 +25209,8 @@
         "time_et": "2026-12-03T16:24:50.612531-05:00"
       },
       {
-        "net_pnl": -196.37,
-        "time_et": "2026-12-03T16:27:36.340417-05:00"
+        "net_pnl": -181.37,
+        "time_et": "2026-12-03T16:28:53.063356-05:00"
       }
     ],
     "position_pnl": [
@@ -25294,9 +25294,9 @@
             "is_carried_forward": false,
             "is_estimated_mark": false,
             "mark_quality": "VALID_SYNCHRONIZED_MIDPOINT",
-            "net_pnl": -97.91,
-            "source_time_et": "2026-12-03T16:27:29.517628-05:00",
-            "time_et": "2026-12-03T16:27:29.517628-05:00"
+            "net_pnl": -92.91,
+            "source_time_et": "2026-12-03T16:28:50.473617-05:00",
+            "time_et": "2026-12-03T16:28:50.473617-05:00"
           }
         ],
         "position": "Position 1"
@@ -25391,9 +25391,9 @@
             "is_carried_forward": false,
             "is_estimated_mark": false,
             "mark_quality": "VALID_SYNCHRONIZED_MIDPOINT",
-            "net_pnl": 43.55,
-            "source_time_et": "2026-12-03T16:27:32.284896-05:00",
-            "time_et": "2026-12-03T16:27:32.284896-05:00"
+            "net_pnl": 33.55,
+            "source_time_et": "2026-12-03T16:28:53.063356-05:00",
+            "time_et": "2026-12-03T16:28:53.063356-05:00"
           }
         ],
         "position": "Position 2"
@@ -25965,9 +25965,9 @@
             "is_carried_forward": false,
             "is_estimated_mark": false,
             "mark_quality": "VALID_SYNCHRONIZED_MIDPOINT",
-            "net_pnl": 14.59,
-            "source_time_et": "2026-12-03T16:27:36.340417-05:00",
-            "time_et": "2026-12-03T16:27:36.340417-05:00"
+            "net_pnl": 12.09,
+            "source_time_et": "2026-12-03T16:28:40.909620-05:00",
+            "time_et": "2026-12-03T16:28:40.909620-05:00"
           }
         ],
         "position": "Position 4"
@@ -27299,9 +27299,9 @@
             "is_carried_forward": false,
             "is_estimated_mark": false,
             "mark_quality": "VALID_SYNCHRONIZED_MIDPOINT",
-            "net_pnl": 132.09,
-            "source_time_et": "2026-12-03T16:27:25.694294-05:00",
-            "time_et": "2026-12-03T16:27:25.694294-05:00"
+            "net_pnl": 137.09,
+            "source_time_et": "2026-12-03T16:28:46.455788-05:00",
+            "time_et": "2026-12-03T16:28:46.455788-05:00"
           }
         ],
         "position": "Position 6"
@@ -28106,9 +28106,9 @@
             "is_carried_forward": false,
             "is_estimated_mark": false,
             "mark_quality": "VALID_SYNCHRONIZED_MIDPOINT",
-            "net_pnl": -230.41,
-            "source_time_et": "2026-12-03T16:27:28.229578-05:00",
-            "time_et": "2026-12-03T16:27:28.229578-05:00"
+            "net_pnl": -212.91,
+            "source_time_et": "2026-12-03T16:28:49.050164-05:00",
+            "time_et": "2026-12-03T16:28:49.050164-05:00"
           }
         ],
         "position": "Position 7"
@@ -78326,7 +78326,7 @@
         "status": "OPEN",
         "strategy": "BULL_PUT_CREDIT_SPREAD",
         "total_short_reserve": 2223.25,
-        "unrealized_net_pnl": 48.55
+        "unrealized_net_pnl": 33.55
       },
       {
         "allocation": 736.49,
@@ -78394,7 +78394,7 @@
         "status": "OPEN",
         "strategy": "IRON_CONDOR",
         "total_short_reserve": 2096.49,
-        "unrealized_net_pnl": 27.09
+        "unrealized_net_pnl": 14.59
       },
       {
         "allocation": 2866.49,
@@ -78462,7 +78462,7 @@
         "status": "OPEN",
         "strategy": "IRON_CONDOR",
         "total_short_reserve": 2576.49,
-        "unrealized_net_pnl": 132.09
+        "unrealized_net_pnl": 142.09
       },
       {
         "allocation": 2881.49,
@@ -78496,7 +78496,7 @@
         "status": "OPEN",
         "strategy": "IRON_CONDOR",
         "total_short_reserve": 2881.49,
-        "unrealized_net_pnl": -240.41
+        "unrealized_net_pnl": -222.91
       },
       {
         "allocation": 2101.49,
@@ -79488,7 +79488,7 @@
     ]
   },
   "distribution_comparison": {
-    "age_seconds": 841,
+    "age_seconds": 870,
     "expirations": [
       {
         "bayesian_shadow_discount": 1.07284,
@@ -716758,8 +716758,8 @@
         "time_et": "2026-12-03T16:24:50.612531-05:00"
       },
       {
-        "net_pnl": -15733.6,
-        "time_et": "2026-12-03T16:27:36.340417-05:00"
+        "net_pnl": -15718.6,
+        "time_et": "2026-12-03T16:28:53.063356-05:00"
       }
     ],
     "programs": [
@@ -716824,7 +716824,7 @@
     "market_data_is_live": false,
     "market_data_status": "MARKET_CLOSED",
     "paper_trading_only": true,
-    "published_at_et": "2026-12-03T16:27:05.891162-05:00",
+    "published_at_et": "2026-12-03T16:27:35.716788-05:00",
     "status": "FINAL_AFTER_CLOSE",
     "trade_date": "2026-12-03"
   },
