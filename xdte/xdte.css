@@ -301,6 +301,9 @@ footer { background: #e7e2d7; color: var(--muted); padding: 28px 18px; text-alig
 /* Subtle cue for positions expiring on the current New York calendar date. */
 #trade-table tbody tr.expiring-today td { background-color: #eceeed; }
 
+/* Match the XDTE lifecycle cue once the complete MEIC position is closed. */
+#meic-trade-table tbody tr.closed-position td { background-color: #eceeed; }
+
 .outcome-expiring-today { fill: #eceeed; }
 
 /* Shared visual opacity: data marks soften, labels and axes stay crisp. */

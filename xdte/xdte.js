@@ -622,6 +622,22 @@ function expiresToday(expiration, now = new Date()) {
   return normalized === `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+function isClosedTrade(row) {
+  const status = String(row?.status || "").toUpperCase();
+  return Boolean(row?.exit_time_et) || ["CLOSED", "SETTLED", "EXPIRED"].includes(status);
+}
+
+function tradeRowClasses(target, row) {
+  const classes = [];
+  if (["#trade-table", "#put-bump-trade-table"].includes(target) && expiresToday(row.expiration_date)) {
+    classes.push("expiring-today");
+  }
+  if (target === "#meic-trade-table" && isClosedTrade(row)) {
+    classes.push("closed-position");
+  }
+  return classes.join(" ");
+}
+
 function table(target, columns, rows, options = {}) {
   const node = document.querySelector(target);
   const isCompactEmpty = !rows.length && options.compactEmpty;
@@ -631,7 +647,7 @@ function table(target, columns, rows, options = {}) {
     return;
   }
   node.innerHTML = `<table><thead><tr>${columns.map(c => `<th${c[4] ? ` title="${c[4]}"` : ""}>${c[0]}</th>`).join("")}</tr></thead><tbody>${rows.map(row =>
-    `<tr class="${["#trade-table", "#put-bump-trade-table"].includes(target) && expiresToday(row.expiration_date) ? "expiring-today" : ""}">${columns.map(c => `<td class="${c[2] ? c[2](row[c[1]]) : ""}">${c[3] ? c[3](row[c[1]], row) : (row[c[1]] ?? "—")}</td>`).join("")}</tr>`
+    `<tr class="${tradeRowClasses(target, row)}">${columns.map(c => `<td class="${c[2] ? c[2](row[c[1]]) : ""}">${c[3] ? c[3](row[c[1]], row) : (row[c[1]] ?? "—")}</td>`).join("")}</tr>`
   ).join("")}</tbody></table>`;
 }
 
