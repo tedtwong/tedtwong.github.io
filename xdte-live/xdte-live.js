@@ -6,6 +6,11 @@ const ET = "America/New_York";
 let accessPassphrase = null;
 let currentPayload = null;
 let refreshTimer = null;
+let selectedDistributionScanIndex = null;
+let selectedDistributionExpiration = null;
+let selectedDistributionTargetDte = null;
+let followLatestDistributionScan = true;
+let distributionSessionDate = null;
 
 const money = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD", maximumFractionDigits:2});
 const number = new Intl.NumberFormat("en-US", {maximumFractionDigits:2});
@@ -153,21 +158,158 @@ function renderLineChart(selector, input, {yKey="net_pnl", zero=true}={}) {
 }
 
 function renderDistribution(distribution) {
-  const scan=distribution?.latest_scan; const expirations=scan?.expirations||[];
-  const grid=distribution?.return_grid||[];
-  const first=expirations[0];
-  if(!first||!grid.length){document.querySelector("#distribution-chart").innerHTML='<p class="empty">No current shared distribution is available.</p>';renderTable("#distribution-table",expirations);return;}
-  const series=[];
-  [["Physical",first.reference_density,"#333ed4"],["Risk-neutral",first.risk_neutral_density,"#f76915"],["CDF-recalibrated",first.cdf_recalibrated_density,"#2fa236"]].forEach(([name,values,color])=>{if(Array.isArray(values))series.push({name,color,points:values.map((y,index)=>({x:grid[index],value:y}))});});
   const target=document.querySelector("#distribution-chart");
-  if(!series.length){target.innerHTML='<p class="empty">Distribution densities are unavailable.</p>';}
-  else{
-    const width=1100,height=300,pad={l:55,r:20,t:18,b:38}; const values=series.flatMap(item=>item.points.map(point=>Number(point.value)).filter(Number.isFinite)); const max=Math.max(1,...values); const minX=Math.min(...grid),maxX=Math.max(...grid); const x=v=>pad.l+(v-minX)/(maxX-minX)*(width-pad.l-pad.r); const y=v=>pad.t+(max-v)/max*(height-pad.t-pad.b);
-    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox",`0 0 ${width} ${height}`);
-    series.forEach(item=>{const path=document.createElementNS(svg.namespaceURI,"path");path.setAttribute("d",item.points.filter(point=>Number.isFinite(Number(point.value))).map((point,index)=>`${index?"L":"M"}${x(point.x)},${y(Number(point.value))}`).join(" "));path.setAttribute("fill","none");path.setAttribute("stroke",item.color);path.setAttribute("stroke-width","2.5");svg.append(path);});
-    const legend=document.createElement("div");legend.className="legend";series.forEach(item=>{const span=document.createElement("span");span.innerHTML=`<i style="background:${item.color}"></i>${item.name}`;legend.append(span);});target.replaceChildren(svg,legend);
+  const controls=document.querySelector("#distribution-expiration-controls");
+  const slider=document.querySelector("#distribution-scan-slider");
+  const scanOutput=document.querySelector("#distribution-scan-output");
+  const note=document.querySelector("#distribution-note");
+  const grid=(distribution?.return_grid||[]).map(Number);
+  const scans=(distribution?.scans?.length?distribution.scans:[distribution?.latest_scan])
+    .filter(scan=>scan && Array.isArray(scan.expirations) && scan.expirations.length);
+  if(!scans.length || !grid.length){
+    target.innerHTML='<p class="empty">No current shared distribution is available.</p>';
+    controls.replaceChildren(); slider.disabled=true; scanOutput.textContent="Unavailable";
+    note.textContent=""; renderTable("#distribution-table",[]); return;
   }
-  renderTable("#distribution-table",expirations.map(curve=>({expiration:curve.expiration,quality:curve.quality,physical_iv:curve.reference_iv,risk_neutral_iv:curve.risk_neutral_iv,physical_horizon_sigma:curve.reference_horizon_sigma_points,risk_neutral_horizon_sigma:curve.risk_neutral_horizon_sigma_points})),["expiration","quality","physical_iv","risk_neutral_iv","physical_horizon_sigma","risk_neutral_horizon_sigma"]);
+
+  const sessionDate=distribution?.session_date||"";
+  const sessionChanged=distributionSessionDate!==sessionDate;
+  if(sessionChanged || selectedDistributionScanIndex===null || followLatestDistributionScan){
+    selectedDistributionScanIndex=scans.length-1;
+    distributionSessionDate=sessionDate;
+  }
+  selectedDistributionScanIndex=Math.max(0,Math.min(scans.length-1,selectedDistributionScanIndex));
+  slider.min="0"; slider.max=String(scans.length-1); slider.step="1";
+  slider.value=String(selectedDistributionScanIndex); slider.disabled=scans.length===1;
+
+  const scanTime=raw=>{
+    const parsed=new Date(raw);
+    return Number.isNaN(parsed.valueOf()) ? "Unknown time" : new Intl.DateTimeFormat("en-US",{
+      timeZone:ET,hour:"numeric",minute:"2-digit",
+    }).format(parsed)+" ET";
+  };
+  const expirationDate=raw=>{
+    const matched=String(raw||"").match(/^(\d{4})(\d{2})(\d{2})$/);
+    if(!matched)return text(raw);
+    const parsed=new Date(`${matched[1]}-${matched[2]}-${matched[3]}T12:00:00-05:00`);
+    return new Intl.DateTimeFormat("en-US",{timeZone:ET,month:"short",day:"numeric"}).format(parsed);
+  };
+  const rowKey=row=>row?.target_dte!==null && row?.target_dte!==undefined ? `dte:${row.target_dte}` : `expiration:${row?.expiration||""}`;
+  const allChoices=new Map();
+  scans.flatMap(scan=>scan.expirations||[]).forEach(row=>{
+    const key=rowKey(row);
+    if(!allChoices.has(key))allChoices.set(key,{key,target_dte:row.target_dte,expiration:row.expiration});
+  });
+
+  function selectedRow(scan) {
+    const rows=scan?.expirations||[];
+    if(selectedDistributionExpiration){
+      const exact=rows.find(row=>row.expiration===selectedDistributionExpiration);
+      if(exact)return exact;
+    }
+    if(selectedDistributionTargetDte!==null){
+      const dte=rows.find(row=>Number(row.target_dte)===Number(selectedDistributionTargetDte));
+      if(dte){selectedDistributionExpiration=dte.expiration;return dte;}
+    }
+    const first=rows[0]||null;
+    if(first){selectedDistributionExpiration=first.expiration;selectedDistributionTargetDte=first.target_dte??null;}
+    return first;
+  }
+
+  function draw() {
+    const scan=scans[selectedDistributionScanIndex];
+    const row=selectedRow(scan);
+    scanOutput.textContent=`${scanTime(scan.observed_at_et)} · scan ${selectedDistributionScanIndex+1} of ${scans.length}`;
+    slider.value=String(selectedDistributionScanIndex);
+    if(!row){
+      target.innerHTML='<p class="empty">The selected DTE is unavailable at this scan. Choose another DTE or scan time.</p>';
+      note.textContent=`Historical scan ${scanTime(scan.observed_at_et)}. Missing DTEs are not replaced with another expiration.`;
+      renderTable("#distribution-table",[]);return;
+    }
+
+    const marketReferences=scan.market_references||{};
+    const spot=Number(row.spot);
+    const opening=Number(marketReferences.session_open_spx??distribution.session_open_spx??spot);
+    if(!(Number.isFinite(spot)&&spot>0&&Number.isFinite(opening)&&opening>0)){
+      target.innerHTML='<p class="empty">SPX reference levels are unavailable for this distribution.</p>';return;
+    }
+    const xmin=opening*.925,xmax=opening*1.075,ymax=1;
+    const seriesSpecs=[
+      ["Active physical",row.reference_density,"#168a91","",3,.75],
+      ["Risk-neutral",row.risk_neutral_density,"#8b5cf6","",3,.55],
+      ["#2 PIT-calibrated shadow",row.cdf_recalibrated_density,"#F76915","8 4",3,.95],
+      ["#3 empirical-residual shadow",row.empirical_residual_density,"#2FA236","3 3",3,.95],
+      ["Historical realized residual shape",row.realized_residual_density,"#667085","1 5",2,.9],
+    ];
+    const series=seriesSpecs.flatMap(([name,values,color,dash,width,opacity])=>{
+      if(!Array.isArray(values))return [];
+      const points=values.map((density,index)=>({
+        level:spot*(1+Number(grid[index])/100),density:Number(density),
+      })).filter(point=>Number.isFinite(point.level)&&Number.isFinite(point.density)&&point.level>=xmin&&point.level<=xmax);
+      return points.length>1?[{name,points,color,dash,width,opacity}]:[];
+    });
+    if(!series.length){target.innerHTML='<p class="empty">Distribution densities are unavailable.</p>';return;}
+    const width=1100,height=370,pad={l:68,r:24,t:20,b:54};
+    const x=value=>pad.l+(value-xmin)/(xmax-xmin)*(width-pad.l-pad.r);
+    const y=value=>pad.t+(ymax-value)/ymax*(height-pad.t-pad.b);
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    svg.setAttribute("viewBox",`0 0 ${width} ${height}`);
+    [-7.5,-5,-2.5,0,2.5,5,7.5].forEach(returnPct=>{
+      const level=opening*(1+returnPct/100);
+      const line=document.createElementNS(svg.namespaceURI,"line");
+      line.setAttribute("x1",x(level));line.setAttribute("x2",x(level));line.setAttribute("y1",pad.t);line.setAttribute("y2",height-pad.b);line.setAttribute("class","chart-grid");svg.append(line);
+      const label=document.createElementNS(svg.namespaceURI,"text");label.setAttribute("x",x(level));label.setAttribute("y",height-pad.b+23);label.setAttribute("text-anchor","middle");label.setAttribute("class","chart-label");label.textContent=number.format(level);svg.append(label);
+    });
+    [0,.25,.5,.75,1].forEach(level=>{
+      const line=document.createElementNS(svg.namespaceURI,"line");line.setAttribute("x1",pad.l);line.setAttribute("x2",width-pad.r);line.setAttribute("y1",y(level));line.setAttribute("y2",y(level));line.setAttribute("class","chart-grid");svg.append(line);
+      const label=document.createElementNS(svg.namespaceURI,"text");label.setAttribute("x",pad.l-8);label.setAttribute("y",y(level)+4);label.setAttribute("text-anchor","end");label.setAttribute("class","chart-label");label.textContent=level.toFixed(2);svg.append(label);
+    });
+    series.forEach(item=>{
+      const path=document.createElementNS(svg.namespaceURI,"path");
+      path.setAttribute("d",item.points.map((point,index)=>`${index?"L":"M"}${x(point.level).toFixed(2)},${y(point.density).toFixed(2)}`).join(" "));
+      path.setAttribute("fill","none");path.setAttribute("stroke",item.color);path.setAttribute("stroke-width",item.width);path.setAttribute("stroke-opacity",item.opacity);
+      if(item.dash)path.setAttribute("stroke-dasharray",item.dash);svg.append(path);
+    });
+    const openLine=document.createElementNS(svg.namespaceURI,"line");openLine.setAttribute("x1",x(opening));openLine.setAttribute("x2",x(opening));openLine.setAttribute("y1",pad.t);openLine.setAttribute("y2",height-pad.b);openLine.setAttribute("stroke","#111827");openLine.setAttribute("stroke-width","2.5");svg.append(openLine);
+    const selectedLevel=Number(marketReferences.current_or_close_spx??spot);
+    if(Number.isFinite(selectedLevel)&&selectedLevel>=xmin&&selectedLevel<=xmax){const selected=document.createElementNS(svg.namespaceURI,"line");selected.setAttribute("x1",x(selectedLevel));selected.setAttribute("x2",x(selectedLevel));selected.setAttribute("y1",pad.t);selected.setAttribute("y2",height-pad.b);selected.setAttribute("stroke","#333ED4");selected.setAttribute("stroke-width","2");selected.setAttribute("stroke-dasharray","2 4");svg.append(selected);}
+    const xTitle=document.createElementNS(svg.namespaceURI,"text");xTitle.setAttribute("x",width/2);xTitle.setAttribute("y",height-8);xTitle.setAttribute("text-anchor","middle");xTitle.setAttribute("class","chart-label");xTitle.textContent=`SPX level · centered on session open ${number.format(opening)}`;svg.append(xTitle);
+    const legend=document.createElement("div");legend.className="legend";
+    series.forEach(item=>{const span=document.createElement("span");const dash=item.dash?`background:repeating-linear-gradient(90deg,${item.color} 0 7px,transparent 7px 11px)`: `background:${item.color}`;span.innerHTML=`<i style="${dash}"></i>${item.name}`;legend.append(span);});
+    target.replaceChildren(svg,legend);
+    const historical=selectedDistributionScanIndex<scans.length-1?"Historical scan":"Latest scan";
+    note.textContent=`${historical} ${scanTime(scan.observed_at_et)} · ${row.target_dte??"—"}DTE · expiry ${expirationDate(row.expiration)} · option-implied fit ${row.quality||"unavailable"}. The chart uses the same fixed ±7.5% SPX range, 0–1 density scale, and model colors as XDTE. Risk-neutral probabilities are pricing measures, not real-world forecasts.`;
+    renderTable("#distribution-table",[{
+      dte:row.target_dte,expiration:row.expiration,quality:row.quality,
+      physical_iv:row.reference_iv,risk_neutral_iv:row.risk_neutral_iv,
+      physical_horizon_sigma:row.reference_horizon_sigma_points,
+      risk_neutral_horizon_sigma:row.risk_neutral_horizon_sigma_points,
+    }],["dte","expiration","quality","physical_iv","risk_neutral_iv","physical_horizon_sigma","risk_neutral_horizon_sigma"]);
+  }
+
+  function buildControls() {
+    const scan=scans[selectedDistributionScanIndex];
+    const rows=scan.expirations||[];
+    const buttons=[...allChoices.values()].sort((a,b)=>(Number(a.target_dte)-Number(b.target_dte))||String(a.expiration).localeCompare(String(b.expiration))).map(choice=>{
+      const button=document.createElement("button");button.type="button";
+      const available=rows.some(row=>rowKey(row)===choice.key);
+      const active=available && rows.some(row=>rowKey(row)===choice.key && row.expiration===selectedDistributionExpiration);
+      button.textContent=choice.target_dte!==null&&choice.target_dte!==undefined?`${choice.target_dte}DTE · ${expirationDate(choice.expiration)}`:expirationDate(choice.expiration);
+      button.disabled=!available;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));
+      button.title=available?"":`Unavailable at ${scanTime(scan.observed_at_et)}`;
+      button.onclick=()=>{selectedDistributionTargetDte=choice.target_dte??null;const match=rows.find(row=>rowKey(row)===choice.key);selectedDistributionExpiration=match?.expiration||choice.expiration;buildControls();draw();};
+      return button;
+    });
+    controls.replaceChildren(...buttons);
+  }
+  const current=selectedRow(scans[selectedDistributionScanIndex]);
+  if(current){selectedDistributionExpiration=current.expiration;selectedDistributionTargetDte=current.target_dte??null;}
+  slider.oninput=()=>{
+    selectedDistributionScanIndex=Math.max(0,Math.min(scans.length-1,Number(slider.value)||0));
+    followLatestDistributionScan=selectedDistributionScanIndex===scans.length-1;
+    selectedDistributionExpiration=null;selectedRow(scans[selectedDistributionScanIndex]);buildControls();draw();
+  };
+  buildControls();draw();
 }
 
 function render(payload) {

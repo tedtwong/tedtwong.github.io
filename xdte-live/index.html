@@ -7,6 +7,7 @@
   <title>XDTE Live · Private performance record</title>
   <meta name="description" content="Encrypted private XDTE live-trading performance and risk dashboard.">
   <link rel="stylesheet" href="xdte-live.css">
+  <link rel="stylesheet" href="xdte-live-controls.css">
 </head>
 <body class="locked">
   <div id="access-gate" class="access-gate" role="dialog" aria-modal="true" aria-labelledby="access-title">
@@ -76,7 +77,19 @@
 
     <section data-panel="forecasts" hidden>
       <div class="section-heading"><p>04</p><h2>Forecasts</h2></div>
-      <article class="panel"><h3>Physical forecast versus risk-neutral pricing distribution</h3><p class="muted">Shared market research only. No paper-account performance is imported.</p><div id="distribution-chart" class="chart"></div><div id="distribution-table" class="table-wrap"></div></article>
+      <article class="panel">
+        <h3>Shape–scale–clock physical forecast and option-implied distribution</h3>
+        <p class="muted">Shared market research only. Select an intraday scan and DTE/expiration; no paper-account performance is imported.</p>
+        <div class="distribution-controls">
+          <label for="distribution-scan-slider">Scan time <output id="distribution-scan-output">Latest</output></label>
+          <input id="distribution-scan-slider" type="range" min="0" max="0" step="1" value="0" aria-label="Distribution scan time">
+          <span class="control-label">DTE and expiration</span>
+          <div id="distribution-expiration-controls" class="expiration-controls" role="group" aria-label="Distribution DTE and expiration"></div>
+        </div>
+        <div id="distribution-chart" class="chart"></div>
+        <p id="distribution-note" class="muted"></p>
+        <div id="distribution-table" class="table-wrap"></div>
+      </article>
       <article class="panel"><h3>Current horizon forecasts</h3><div id="forecast-table" class="table-wrap"></div></article>
     </section>
 
