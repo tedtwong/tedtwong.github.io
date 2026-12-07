@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>XDTE Live · Private performance record</title>
+  <meta name="description" content="Encrypted private XDTE live-trading performance and risk dashboard.">
+  <link rel="stylesheet" href="xdte-live.css">
+</head>
+<body class="locked">
+  <div id="access-gate" class="access-gate" role="dialog" aria-modal="true" aria-labelledby="access-title">
+    <form id="access-form" class="access-card">
+      <p class="eyebrow">Encrypted live reporting</p>
+      <h1 id="access-title">XDTE Live</h1>
+      <p>The live account snapshot is encrypted before publication. Enter the separate live-site passphrase to decrypt it in this browser.</p>
+      <label for="access-password">Passphrase</label>
+      <input id="access-password" type="password" autocomplete="current-password" minlength="20" required autofocus>
+      <button type="submit">Unlock live dashboard</button>
+      <p id="access-error" class="error" role="alert"></p>
+      <p class="fine-print">The passphrase is kept only in memory for this page and is not stored in the browser.</p>
+    </form>
+  </div>
+
+  <header class="masthead">
+    <div>
+      <p class="eyebrow">Private live account · MEIC</p>
+      <h1>XDTE Live</h1>
+      <p id="publication-line">Waiting for encrypted live data…</p>
+    </div>
+    <div class="masthead-actions">
+      <span id="status-badge" class="badge pending">LOCKED</span>
+      <button id="refresh" type="button">Refresh data</button>
+      <button id="lock" type="button" class="secondary">Lock</button>
+    </div>
+  </header>
+
+  <div id="critical-banner" class="critical-banner" hidden></div>
+  <div id="notice" class="notice" hidden></div>
+
+  <nav class="tabs" aria-label="XDTE live sections">
+    <button role="tab" data-tab="today" aria-selected="true">Today</button>
+    <button role="tab" data-tab="positions" aria-selected="false">Positions</button>
+    <button role="tab" data-tab="opportunities" aria-selected="false">Opportunities</button>
+    <button role="tab" data-tab="forecasts" aria-selected="false">Forecasts</button>
+    <button role="tab" data-tab="ledger" aria-selected="false">Ledger</button>
+    <button role="tab" data-tab="operations" aria-selected="false">Operations</button>
+    <button role="tab" data-tab="methodology" aria-selected="false">Methodology</button>
+  </nav>
+
+  <main>
+    <section data-panel="today">
+      <div class="section-heading"><p>01</p><h2>Today</h2></div>
+      <div id="today-metrics" class="metric-grid"></div>
+      <article class="panel"><h3>SPX reference</h3><div id="spx-metrics" class="metric-grid compact"></div></article>
+      <article class="panel"><h3>Live account capacity</h3><div id="capacity-metrics" class="metric-grid compact"></div></article>
+      <article class="panel"><h3>Today’s total P&amp;L</h3><div id="today-pnl-chart" class="chart"></div></article>
+      <article class="panel"><h3>Entries and exits</h3><div id="today-trades" class="table-wrap"></div></article>
+    </section>
+
+    <section data-panel="positions" hidden>
+      <div class="section-heading"><p>02</p><h2>Positions</h2></div>
+      <article class="panel"><h3>Open live MEIC positions</h3><div id="open-positions" class="table-wrap"></div></article>
+      <article class="panel"><h3>Position P&amp;L</h3><div id="position-pnl-chart" class="chart"></div></article>
+      <article class="panel"><h3>SPX settlement payoff scenarios</h3><div id="settlement-scenarios" class="table-wrap"></div></article>
+      <article class="panel"><h3>Position outcome map</h3><div id="position-outcomes" class="table-wrap"></div></article>
+    </section>
+
+    <section data-panel="opportunities" hidden>
+      <div class="section-heading"><p>03</p><h2>Opportunities</h2></div>
+      <article class="panel"><h3>Live-eligible MEIC opportunities</h3><p class="muted">Only candidates evaluated for the live MEIC program appear here. Paper XDTE, put-bump, and counterfactual candidates are excluded.</p><div id="eligible-opportunities" class="table-wrap"></div></article>
+      <article class="panel"><h3>Rejected live candidates</h3><div id="rejected-opportunities" class="table-wrap"></div></article>
+      <article class="panel"><h3>Candidate funnel</h3><div id="funnel-metrics" class="metric-grid compact"></div></article>
+      <article class="panel"><h3>Rejection reasons</h3><div id="rejection-reasons" class="table-wrap"></div></article>
+    </section>
+
+    <section data-panel="forecasts" hidden>
+      <div class="section-heading"><p>04</p><h2>Forecasts</h2></div>
+      <article class="panel"><h3>Physical forecast versus risk-neutral pricing distribution</h3><p class="muted">Shared market research only. No paper-account performance is imported.</p><div id="distribution-chart" class="chart"></div><div id="distribution-table" class="table-wrap"></div></article>
+      <article class="panel"><h3>Current horizon forecasts</h3><div id="forecast-table" class="table-wrap"></div></article>
+    </section>
+
+    <section data-panel="ledger" hidden>
+      <div class="section-heading"><p>05</p><h2>Ledger</h2></div>
+      <div id="ledger-metrics" class="metric-grid"></div>
+      <article class="panel"><h3>Live portfolio P&amp;L</h3><div id="ledger-chart" class="chart"></div></article>
+      <article class="panel"><h3>Live MEIC ledger</h3><div id="ledger-trades" class="table-wrap"></div></article>
+      <article class="panel"><h3>Live performance</h3><div id="performance-table" class="table-wrap"></div></article>
+    </section>
+
+    <section data-panel="operations" hidden>
+      <div class="section-heading"><p>06</p><h2>Operations</h2></div>
+      <article class="panel"><h3>Readiness and connection</h3><div id="operations-metrics" class="metric-grid compact"></div></article>
+      <article class="panel"><h3>Active alerts</h3><div id="alerts-table" class="table-wrap"></div></article>
+      <article class="panel"><h3>Working and rejected orders</h3><div id="orders-table" class="table-wrap"></div></article>
+    </section>
+
+    <section data-panel="methodology" hidden>
+      <div class="section-heading"><p>07</p><h2>Methodology</h2></div>
+      <article class="panel prose">
+        <h3>Live scope</h3>
+        <p>This record begins with the first live MEIC trade on January 4, 2027. It does not import paper trades, XDTE, put-bump, or paper counterfactual history. Market forecasts are shared because the live and paper programs observe the same SPX and VIX-family research model.</p>
+        <h3>Execution and risk</h3>
+        <p>Entries and exits use the live account’s actual fills, fees, timestamps, and position marks. Account capacity and risk gates are displayed as recorded by the live program; this reporting site cannot place, modify, or cancel an order.</p>
+        <h3>Security and publication</h3>
+        <p>The VM removes account identifiers, broker order and execution IDs, credentials, contract IDs, and raw broker messages. The remaining allowlisted snapshot is encrypted with AES-256-GCM using a PBKDF2-derived key before upload. The passphrase and plaintext live snapshot remain on the VM. The browser fetches the encrypted object every five minutes and decrypts it locally.</p>
+        <p><strong>Important limitation:</strong> GitHub Pages is static hosting, so this is encrypted-data access rather than server-side identity authentication. A strong, unique passphrase is required and should be rotated if disclosed.</p>
+      </article>
+    </section>
+  </main>
+
+  <footer><p>Private research use only. Live brokerage data must not be redistributed.</p></footer>
+  <script src="xdte-live.js" defer></script>
+</body>
+</html>
+
