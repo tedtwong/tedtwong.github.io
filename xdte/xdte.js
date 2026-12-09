@@ -1975,6 +1975,8 @@ async function load({ historicalDate = null } = {}) {
     ["Put res.", "short_put_reserve", null, v => value(v, money), "Short-put reserve"], ["Max profit", "maximum_profit", pnlClass, v => value(v, money), "Maximum profit"], ["Base EV", "base_expected_net_pnl", pnlClass, v => value(v, money), "Base expected net P&L"],
     ["uPnL", "unrealized_net_pnl", pnlClass, v => value(v, money), "Unrealized P&L"], ["Realized", "realized_net_pnl", pnlClass, v => value(v, money)],
     ["Best uPnL", "maximum_unrealized_pnl", pnlClass, v => value(v, money), "Best observed unrealized P&L"], ["Worst uPnL", "minimum_unrealized_pnl", pnlClass, v => value(v, money), "Worst observed unrealized P&L"],
+    ["Partial exit", "partial_exit_time_et", null, shortTime, "First independently filled wing exit (ET)"],
+    ["Partial debit", "partial_exit_debit_total", null, v => value(v, number), "Total option-point debit paid for independently closed wings"],
     ["Exit", "exit_time_et", null, shortTime, "Exit time (ET)"],
     ["Reason", "exit_reason", null, compactExitReason, "Exit reason"],
   ];
