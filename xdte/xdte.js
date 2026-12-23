@@ -1501,10 +1501,51 @@ function renderEstimatedMarketVariables(model) {
     ["DTE", "target_dte"],
     ["Expiration", "expiration", null, shortDate],
     ["Active discount", "active_discount", null, value => decimal(value)],
+    ["DTE center", "dte_center_discount", null, value => decimal(value)],
+    ["Upper 90%", "upper_90_discount", null, value => decimal(value)],
     ["Relative time profile", "relative_time_profile", null, value => decimal(value)],
     ["Horizon persistence", "average_horizon_persistence", null, value => decimal(value)],
+    ["SPXW/VIX beta", "spxw_vix_information_beta", null, value => decimal(value, 4)],
+    ["SPXW/VIX log-var gap", "spxw_vix_log_variance_disagreement", null, value => decimal(value, 4)],
+    ["Expiration clusters", "clustered_expirations", null, value => Number.isFinite(Number(value)) ? Math.trunc(Number(value)) : "—"],
+    ["Effective clusters", "effective_clustered_expirations", null, value => Number.isFinite(Number(value)) ? Number(value).toFixed(1) : "—"],
     ["Observed (ET)", "observed_at_et", null, shortTime],
   ], data.current_by_dte || []);
+  const dteScaleModels = data.dte_scale_calibration?.models || {};
+  const dteScaleRows = Object.entries(dteScaleModels)
+    .sort(([left], [right]) => Number(left) - Number(right))
+    .map(([dte, model]) => ({
+      dte: Number(dte),
+      status: model.status,
+      scans: model.scan_count,
+      expirations: model.cluster_count,
+      effective_expirations: model.effective_cluster_count,
+      center: model.dte_center_discount,
+      information_beta: model.surface_information_beta,
+      baseline_qlike: model.metrics?.baseline?.qlike,
+      adjusted_qlike: model.metrics?.adjusted?.qlike,
+      baseline_bias: model.metrics?.baseline?.log_variance_bias,
+      adjusted_bias: model.metrics?.adjusted?.log_variance_bias,
+      baseline_sigma_rmse: model.metrics?.baseline?.horizon_sigma_rmse,
+      adjusted_sigma_rmse: model.metrics?.adjusted?.horizon_sigma_rmse,
+      adjusted_sigma_correlation: model.metrics?.adjusted?.horizon_sigma_correlation,
+    }));
+  table("#dte-scale-calibration", [
+    ["DTE", "dte", null, input => Number.isFinite(Number(input)) ? Math.trunc(Number(input)) : "—"],
+    ["Status", "status", null, input => String(input || "—").replaceAll("_", " ")],
+    ["Scans", "scans"],
+    ["Expirations", "expirations"],
+    ["Effective expirations", "effective_expirations", null, input => Number.isFinite(Number(input)) ? Number(input).toFixed(1) : "—"],
+    ["DTE center", "center", null, input => decimal(input)],
+    ["SPXW/VIX beta", "information_beta", null, input => decimal(input, 4)],
+    ["Baseline QLIKE", "baseline_qlike", null, input => decimal(input, 4)],
+    ["Adjusted QLIKE", "adjusted_qlike", null, input => decimal(input, 4)],
+    ["Baseline log-var bias", "baseline_bias", null, input => decimal(input, 4)],
+    ["Adjusted log-var bias", "adjusted_bias", null, input => decimal(input, 4)],
+    ["Baseline horizon-σ RMSE", "baseline_sigma_rmse", null, input => decimal(input, 5)],
+    ["Adjusted horizon-σ RMSE", "adjusted_sigma_rmse", null, input => decimal(input, 5)],
+    ["Adjusted horizon-σ correlation", "adjusted_sigma_correlation", null, input => decimal(input, 3)],
+  ], dteScaleRows, {emptyMessage: "Clustered nonzero-DTE calibration is not available yet."});
   const timeColumns = (data.surface_time_columns || []).filter(column => column?.key);
   const matrixColumns = [
     ["DTE", "target_dte", null, value => Number.isFinite(Number(value)) ? `${Number(value)} DTE` : "—"],
@@ -1686,7 +1727,7 @@ function renderEstimatedMarketVariables(model) {
   });
   const note = document.querySelector("#estimated-market-variable-note");
   const status = String(data.status || "UNAVAILABLE").replaceAll("_", " ");
-  note.textContent = `Status: ${status} · session ${data.session_date || "unavailable"} · model source: ${String(data.model_source || "unavailable").replaceAll("_", " ")} · latest calibration observation: ${data.latest_calibration_observation_date || "unavailable"} · level mean reversion: ${String(meanReversion.status || "not calibrated").replaceAll("_", " ")}. Active calibration uses five-minute integrated SPX realized variance against horizon-matched VIX1D/VIX9D/VIX clock variance, including overnight and weekend/holiday gaps. The RV long-run and latest levels annualize one-session integrated variance with 252 trading sessions; persistence governs reversion and disagreement beta controls the physical-forecast adjustment. Terminal displacement is shadow-only. These are saved operational values already used by the model; this display does not recalculate or interpolate missing scan values.`;
+  note.textContent = `Status: ${status} · session ${data.session_date || "unavailable"} · model source: ${String(data.model_source || "unavailable").replaceAll("_", " ")} · latest calibration observation: ${data.latest_calibration_observation_date || "unavailable"} · level mean reversion: ${String(meanReversion.status || "not calibrated").replaceAll("_", " ")}. Active calibration uses exact-horizon five-minute integrated SPX variance. Each nonzero DTE has a separate scale center; every scan is retained, scans for one session/expiration sum to one unit of evidence, and uncertainty is clustered by option expiration. Valid SPXW/VIX-family variance disagreement supplies a shrunk information adjustment. The central posterior controls expected liability and entry decisions, while its upper 90% variance feeds adverse stress. Terminal displacement is shadow-only. These are saved operational values already used by the model; this display does not recalculate or interpolate missing scan values.`;
 }
 
 async function load({ historicalDate = null } = {}) {

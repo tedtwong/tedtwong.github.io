@@ -333,8 +333,12 @@
         <p id="terminal-observation-note" class="chart-note"></p>
       </article>
       <article class="panel">
-        <div class="panel__heading"><div><h3>Current active discount by DTE</h3><p>Saved operational values from the latest scan for each target expiration.</p></div></div>
+        <div class="panel__heading"><div><h3>Current active discount by DTE</h3><p>Saved operational values, DTE-specific centers, clustered evidence and quality-gated SPXW/VIX information from the latest scan.</p></div></div>
         <div id="discount-surface-current" class="table-wrap"></div>
+      </article>
+      <article class="panel">
+        <div class="panel__heading"><div><h3>Clustered DTE calibration accuracy</h3><p>All valid scans are retained, weights sum to one per session/expiration, and uncertainty is clustered by option expiration. Lower QLIKE and horizon-sigma RMSE are better; log-variance bias near zero is better.</p></div></div>
+        <div id="dte-scale-calibration" class="table-wrap"></div>
       </article>
       <article class="panel">
         <div class="panel__heading"><div><h3>Intraday active discount surface</h3><p>DTEs are rows and saved New York scan times are columns. Blank cells are not interpolated.</p></div></div>
@@ -355,12 +359,14 @@
       </div>
       <article class="panel methodology-summary">
         <div class="panel__heading"><div><h3>Research methodology</h3></div></div>
-        <p>This paper-only experiment treats defined-risk SPXW credit positions as short-duration insurance underwriting. SPXW option prices supply the market’s distribution shape and skew, while VIX-family indexes provide the volatility scale. A nonlinear variance clock adjusts that scale for time of day, overnight periods, weekends, and scheduled events; a calibrated physical discount and realized-volatility adjustment convert it into a real-world forecast. The program compares that forecast with option-implied pricing, evaluates complete executable structures after estimated costs, and ranks eligible candidates by probability-weighted duration-adjusted expected return. Quote quality, portfolio concentration, released-capacity timing, and aggregate capital limits remain independent gates. Positions are currently modeled and monitored for expiration settlement, and realized outcomes are retained to evaluate forecasts and recalibrate model parameters over time.</p>
+        <p>This paper-only experiment treats defined-risk SPXW credit positions as short-duration insurance underwriting. SPXW option prices supply distribution shape and skew, while VIX-family indexes provide the volatility scale. A nonlinear variance clock adjusts that scale for time of day, overnight periods, weekends, and scheduled events. For 1, 2, 3, and 7 DTE, every matured scan contributes to a separate DTE scale center, but all scans for one session and expiration share one total unit of weight and uncertainty is clustered by option expiration. Quality-valid SPXW-versus-VIX disagreement supplies a shrunk information adjustment. The central posterior drives expected liability and entry decisions; its upper uncertainty estimate feeds adverse stress. The program evaluates complete executable structures after estimated costs and ranks eligible candidates by probability-weighted duration-adjusted expected return. Quote quality, portfolio concentration, released-capacity timing, and aggregate capital limits remain independent gates.</p>
         <div class="methodology-equations" aria-label="Simplified methodology equations">
           <p><strong>Horizon variance:</strong> <span><var>V</var><sub>Q</sub>(<var>T</var>) = ∫ variance scale × variance-clock weight</span></p>
           <p><strong>Physical forecast:</strong> <span><var>V</var><sub>P</sub><sup>*</sup> = Σ<sub>s</sub> <var>V</var><sub>P,s</sub> × exp[<var>β</var><sub>s</sub> log(<var>V</var><sub>MR,s</sub> / <var>V</var><sub>P,s</sub>)]</span></p>
+          <p><strong>DTE scale information:</strong> <span>log <var>V</var><sub>P,DTE</sub> = log <var>V</var><sub>P,clock</sub> + center<sub>DTE</sub> + γ<sub>DTE</sub> log(<var>V</var><sub>SPXW</sub>/<var>V</var><sub>VIX-family</sub>)</span></p>
           <p><strong>Expected net edge:</strong> <span>entry credit − E<sub>P</sub>[expiration liability] − estimated costs</span></p>
           <p><strong>Candidate score:</strong> <span>duration-adjusted expected return × P(full credit)<sup>1.5</sup></span></p>
+          <p><strong>XDTE wing stop:</strong> <span>market debit ≥ 2.0 × total actual entry credit and physical-model theoretical debit ≥ 1.8 × total actual entry credit</span></p>
         </div>
         <p class="methodology-equation-note">These are compact descriptions of the active research logic. The implementation uses exact settlement horizons, fitted option-distribution shape, calibrated clock and discount states, executable structure prices, and the full independent risk-gate sequence.</p>
       </article>
@@ -384,6 +390,10 @@
           <div>
             <h4>Independent gates</h4>
             <p>Validated SPXW contracts, fresh executable quotes, positive retained edge, full-credit probability, concentration limits, duplicate prevention, operational health, and one-order-per-scan locking must all pass independently. No soft capacity exception is active.</p>
+          </div>
+          <div>
+            <h4>XDTE wing exits</h4>
+            <p>Each regular-XDTE vertical is monitored independently. A local PAPER close requires both the 2× total-credit executable-debit threshold and the 1.8× physical-model theoretical threshold, plus fresh synchronized quotes and consecutive confirmation. An opposite condor wing remains open under its own rule.</p>
           </div>
         </div>
         <div class="capacity-release-table" role="table" aria-label="Intraday capacity release schedule">
